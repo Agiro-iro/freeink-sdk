@@ -164,6 +164,8 @@ class Ssd1677Driver : public PanelDriver {
   // clear whatever is physically on the panel (e.g. the black boot screen) and set
   // a clean differential baseline. Only armed for boards whose self-powering fast
   // sequence makes _isScreenOn useless as a cold-start signal (fullSeqOverride set).
+  // Cleared early when the caller seeds RED with the on-panel frame (seedPreviousFrame,
+  // cleanupGrayscaleBuffers): the first paint after a wake can then be a clean FAST.
   bool _needsInitialFull = false;
 };
 

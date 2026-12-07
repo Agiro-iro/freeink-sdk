@@ -823,6 +823,8 @@ void Ssd1677Driver::seedPreviousFrame(EpdBus& bus, const uint8_t* buf) {
   // fast refresh diffs the new frame against this baseline instead of a stale one.
   setRamArea(bus, 0, 0, _w, _h);
   writeRam(bus, CMD_WRITE_RAM_RED, buf, _bufferSize);
+  // RED now holds the on-panel frame: a valid baseline, so no initial FULL is needed.
+  _needsInitialFull = false;
 }
 
 void Ssd1677Driver::beginGrayscale(EpdBus& bus, const uint8_t* fb, GrayscaleMode mode, RefreshMode fallback, bool turnOff) {
@@ -923,6 +925,10 @@ void Ssd1677Driver::cleanupGrayscaleBuffers(EpdBus& bus, const uint8_t* bw) {
   // the OEM firmware's grayscale sequence ends exactly this way, RED resync only;
   // it has no revert waveform at all).
   _inGrayscaleMode = false;
+  // The caller hands over the frame physically on the panel (a grayscale base, or the
+  // sleep screen redrawn after a deep-sleep wake), so RED is now a valid baseline and
+  // the one-shot initial FULL is not needed: the next FAST diff clears it cleanly.
+  _needsInitialFull = false;
 }
 
 void Ssd1677Driver::setCustomLut(EpdBus& bus, bool enabled, const unsigned char* data) {
