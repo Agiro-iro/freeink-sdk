@@ -43,6 +43,7 @@ struct LayoutParams {
   uint16_t lineSpacingPct = 100;                 // line height multiplier (CrossPoint parity)
   uint16_t paragraphSpacingPct = 100;            // scales block margins (0 = compact)
   TextAlign defaultAlign = TextAlign::Left;      // body alignment when CSS is silent
+  bool justify = true;                           // false: justified text is set flush left (start)
   uint8_t orphanLines = 2;                       // min paragraph lines at a page bottom
   uint8_t widowLines = 2;                        // min paragraph lines carried over
   bool embeddedStyles = true;                    // honor chapter <style> blocks

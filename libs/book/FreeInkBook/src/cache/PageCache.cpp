@@ -85,6 +85,7 @@ uint32_t layoutGenerationHash(const LayoutParams& params, uint32_t fontFingerpri
   hash = hashMix(hash, params.baseSizePx);
   hash = hashMix(hash, fontFingerprint);
   hash = hashMix(hash, static_cast<uint32_t>(params.defaultAlign));
+  hash = hashMix(hash, params.justify ? 1u : 0u);
   hash = hashMix(hash, static_cast<uint32_t>(params.lineSpacingPct) << 16 | params.paragraphSpacingPct);
   hash = hashMix(hash, params.embeddedStyles ? 1u : 0u);
   hash = hashMix(hash, params.focusReading ? 1u : 0u);

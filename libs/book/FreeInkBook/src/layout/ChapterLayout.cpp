@@ -1565,11 +1565,14 @@ class LayoutEngine : public XmlHandler {
     const bool hangulStretch = rec.spaceCount == 0;
     const uint32_t gaps = static_cast<uint32_t>(rec.spaceCount) + rec.cjkGaps +
                           (hangulStretch ? rec.hangulGaps : 0);
-    const bool justify = para_.align == TextAlign::Justify && !(rec.flags & kLineLast) &&
+    // With justification turned off (LayoutParams::justify), a justified
+    // paragraph is set flush to its start edge, like text-align: left.
+    TextAlign align = para_.align;
+    if (align == TextAlign::Justify && !params_.justify) align = TextAlign::Left;
+    const bool justify = align == TextAlign::Justify && !(rec.flags & kLineLast) &&
                          gaps > 0 && leftover > 0;
     // RTL paragraphs mirror the alignment semantics: default/Left reads as
     // the start edge, which is the RIGHT edge for a Hebrew paragraph.
-    TextAlign align = para_.align;
     if (paraRtl_) {
       if (align == TextAlign::Left) align = TextAlign::Right;
       else if (align == TextAlign::Right) align = TextAlign::Left;
