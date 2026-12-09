@@ -816,6 +816,10 @@ class LayoutEngine : public XmlHandler {
       latchParagraph(local, decl);
     } else if (strcmp(local, "br") == 0) {
       appendRaw('\n');
+      // Whitespace around a forced break does not render (as in browsers):
+      // a space pending before it, or the newline that usually follows it in
+      // the source, must not indent the next line.
+      pendingSpace_ = false;
     } else if (strcmp(local, "hr") == 0) {
       flushParagraph();
       advanceY(lineHeightFor(params_.baseSizePx));
@@ -879,7 +883,9 @@ class LayoutEngine : public XmlHandler {
     for (int i = 0; i < len; ++i) {
       const char c = text[i];
       if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
-        pendingSpace_ = parLen_ > 0;  // collapse runs; drop leading whitespace
+        // Collapse runs; drop whitespace at the start of the paragraph and
+        // right after a forced break (<br/>).
+        pendingSpace_ = parLen_ > 0 && parText_[parLen_ - 1] != '\n';
       } else {
         if (pendingSpace_) {
           appendRaw(' ');
