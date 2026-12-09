@@ -1272,47 +1272,62 @@ class LayoutEngine : public XmlHandler {
   // byte split position, or 0 if hyphenation does not help.
   uint32_t tryHyphenBreak(uint32_t lineStart, uint32_t wordStart, int32_t budget) {
     if (params_.hyphenator == nullptr || !params_.hyphenator->ready()) return 0;
-    uint32_t wordEnd = wordStart;
-    uint32_t wordChars = 0;
-    while (wordEnd < parLen_) {
-      uint32_t next = wordEnd;
+    // The word is made of letters, possibly joined by apostrophes (French
+    // "l'école", "aujourd'hui"; English "photographer's"). Each part between
+    // apostrophes is hyphenated on its own, with the patterns' minima.
+    constexpr int kMaxParts = 8;
+    uint32_t partStart[kMaxParts];
+    uint32_t partEnd[kMaxParts];
+    uint32_t partChars[kMaxParts];
+    int parts = 0;
+    uint32_t start = wordStart;
+    uint32_t pos = wordStart;
+    uint32_t chars = 0;
+    while (pos < parLen_) {
+      uint32_t next = pos;
       const uint32_t cp = decodeUtf8(parText_, parLen_, next);
       if (isHyphLetter(cp)) {
-        wordEnd = next;
-        ++wordChars;
+        pos = next;
+        ++chars;
         continue;
       }
-      // Elision (French "l'école", "qu'il"): an apostrophe between letters
-      // starts the word to hyphenate. The part before it stays whole, and the
-      // patterns' minima apply to the part after it, as for a bare word.
-      if ((cp == '\'' || cp == 0x2019) && wordChars > 0 && next < parLen_) {
+      if ((cp == '\'' || cp == 0x2019) && chars > 0 && next < parLen_ && parts + 1 < kMaxParts) {
         uint32_t peek = next;
         if (isHyphLetter(decodeUtf8(parText_, parLen_, peek))) {
-          wordStart = next;
-          wordEnd = next;
-          wordChars = 0;
+          partStart[parts] = start;
+          partEnd[parts] = pos;
+          partChars[parts] = chars;
+          ++parts;
+          start = next;
+          pos = next;
+          chars = 0;
           continue;
         }
       }
       break;
     }
-    const uint32_t wordLen = wordEnd - wordStart;
-    if (wordChars < 5) return 0;
+    partStart[parts] = start;
+    partEnd[parts] = pos;
+    partChars[parts] = chars;
+    ++parts;
 
-    uint8_t positions[16];
-    const uint8_t n = params_.hyphenator->breakPositions(parText_ + wordStart, wordLen,
-                                                         positions, sizeof(positions));
-    if (n == 0) return 0;
-
-    const int32_t prefixWidth = measureRange(lineStart, wordStart);
-    const Span& span = spanAt(wordStart);
-    const int32_t hyphenWidth =
-        params_.font->advance('-', spanSizePx(span), span.flags);
-    for (int i = n - 1; i >= 0; --i) {
-      const uint32_t split = wordStart + positions[i];
-      if (split <= lineStart) continue;
-      const int32_t width = prefixWidth + measureRange(wordStart, split) + hyphenWidth;
-      if (width <= budget) return split;
+    // Later parts give longer prefixes: try them first, and in each part the
+    // rightmost break that fits.
+    for (int p = parts - 1; p >= 0; --p) {
+      if (partChars[p] < 5) continue;
+      uint8_t positions[16];
+      const uint8_t n = params_.hyphenator->breakPositions(
+          parText_ + partStart[p], partEnd[p] - partStart[p], positions, sizeof(positions));
+      if (n == 0) continue;
+      const int32_t prefixWidth = measureRange(lineStart, partStart[p]);
+      const Span& span = spanAt(partStart[p]);
+      const int32_t hyphenWidth = params_.font->advance('-', spanSizePx(span), span.flags);
+      for (int i = n - 1; i >= 0; --i) {
+        const uint32_t split = partStart[p] + positions[i];
+        if (split <= lineStart) continue;
+        const int32_t width = prefixWidth + measureRange(partStart[p], split) + hyphenWidth;
+        if (width <= budget) return split;
+      }
     }
     return 0;
   }
