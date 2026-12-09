@@ -1271,9 +1271,24 @@ class LayoutEngine : public XmlHandler {
     while (wordEnd < parLen_) {
       uint32_t next = wordEnd;
       const uint32_t cp = decodeUtf8(parText_, parLen_, next);
-      if (!isHyphLetter(cp)) break;
-      wordEnd = next;
-      ++wordChars;
+      if (isHyphLetter(cp)) {
+        wordEnd = next;
+        ++wordChars;
+        continue;
+      }
+      // Elision (French "l'école", "qu'il"): an apostrophe between letters
+      // starts the word to hyphenate. The part before it stays whole, and the
+      // patterns' minima apply to the part after it, as for a bare word.
+      if ((cp == '\'' || cp == 0x2019) && wordChars > 0 && next < parLen_) {
+        uint32_t peek = next;
+        if (isHyphLetter(decodeUtf8(parText_, parLen_, peek))) {
+          wordStart = next;
+          wordEnd = next;
+          wordChars = 0;
+          continue;
+        }
+      }
+      break;
     }
     const uint32_t wordLen = wordEnd - wordStart;
     if (wordChars < 5) return 0;
